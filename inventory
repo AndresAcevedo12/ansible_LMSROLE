@@ -1,0 +1,25 @@
+[collection_web_servers]
+# Collection Web servers (OHS with Collection Web domain)
+# Replace with your actual server details:
+# production-server ansible_host=<SERVER_IP> ansible_user=<SSH_USER> ansible_ssh_private_key_file=~/.ssh/id_rsa
+localhost ansible_connection=local
+
+[css_web_servers]
+# CSS Web servers (OHS with CSS Web domain)
+# Example:
+# css-web-1 ansible_host=192.168.1.11 ansible_user=admin
+
+[collection_app_servers]
+# Collection App servers (WLS with Collection App domain)
+# Example:
+# collection-app-1 ansible_host=192.168.1.20 ansible_user=admin
+
+[css_app_servers]
+# CSS App servers (WLS with CSS App domain)
+# Example:
+# css-app-1 ansible_host=192.168.1.21 ansible_user=admin
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/python3
+
+

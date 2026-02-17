@@ -1,0 +1,78 @@
+---
+# # Main playbook for Oracle WebLogic Server and OHS installation with specific domains
+
+# # Collection Web - OHS with Collection Web domain
+# - name: Install Collection Web (OHS + Domain)
+#   hosts: collection_web_servers
+#   become: yes
+#   tags: collection_web
+#   roles:
+#     - collection_web_role
+
+# # CSS Web - OHS with CSS Web domain
+# - name: Install CSS Web (OHS + Domain)
+#   hosts: css_web_servers
+#   become: yes
+#   tags: css_web
+#   roles:
+#     - css_web_role
+
+# # Collection App - WLS with Collection App domain
+# - name: Install Collection App (WLS + Domain)
+#   hosts: collection_app_servers
+#   become: yes
+#   tags: collection_app
+#   roles:
+#     - collection_app_role
+
+# # CSS App - WLS with CSS App domain
+# - name: Install CSS App (WLS + Domain)
+#   hosts: css_app_servers
+#   become: yes
+#   tags: css_app
+#   roles:
+#     - css_app_role
+
+# - name: Install wls_role
+#   hosts: collection_web_servers
+#   tags: wls_role
+#   roles:
+#     - wls_role
+#     - collection_app_specific_role
+
+# - name: Install ohs_role
+#   hosts: collection_web_servers
+#   tags: ohs_role
+#   roles:
+#     - ohs_role
+#     - collection_web_specific_role
+
+# - name: Install wls_role_collection_app
+#   hosts: collection_web_servers
+#   tags: collection_web_specific_role
+#   roles:
+#     - collection_web_specific_role
+
+# - name: Install wls_role_collection_app
+#   hosts: collection_web_servers
+#   tags: collection_app_specific_role
+#   roles:
+#     - collection_app_specific_role
+
+# - name: Install CSS role
+#   hosts: collection_web_servers
+#   tags: css
+#   vars:
+#     domain_name: "CSSLAO_14C"
+#     domain_home: "/opt/srs/wlsdomain/CSSLAO_14C"
+#     admin_listen_port: 8003
+#     admin_ssl_listen_port: 8004
+#   roles:
+#     - wls_role
+#     - css_app_specific_role
+
+- name: lms role
+  hosts: collection_web_servers
+  tags: lms
+  roles: 
+    - lms_role 
