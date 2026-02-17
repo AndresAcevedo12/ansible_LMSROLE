@@ -1,0 +1,233 @@
+#operation=createRepository
+
+# --- DB connection ---
+#databaseType=ORACLE
+#connectString={{  db_connect }}
+#dbUser=sys
+#dbRole=sysdba
+#dbUserPassword={{ db_pass }}
+
+
+# Edition-based redefinition (EBR) only; otherwise leave commented [^1^](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQERyB2r6-awEhK8jOUz-X5wKgsAv48Z7F3_lhse_kd6nrOXUJ7b6TExlrAizawsJlhJNO0K2err0coH-Dd8lFhCeFRafdw6LEhmG7UCyMxPRk2wjmQyMPd2qGrkHBi0G5ETwZCkoq13TTV2DQBkSRwz7uyXjThzATBlgTy9vs9jv-KpG6_o3prCGMkLEZMHOiTD0RZbexqIVKC6)
+# -edition=EDITION_NAME
+
+
+# --- Prefix (new) ---
+#schemaPrefix=TST
+
+# --- Load system + product (driven by create + components) ---
+# Pick the component IDs you actually need; RCU must recognize them [^5^](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFwjj3NFUqJAveSuDGIe_IaGWscx0k3qqs90QqJUcddVCR1dH-abtKxZO_fQbZBVe5YLw4h7OZuzzaoncujzBnvL0MXZx5xjtSB2HwPlpiP-OayoD5XtxLeEis_HZ2xAivpbyOQA-wSF6VQymbJpZJarb_vxSg7g2DPB6lh)
+# Common baseline components often include STB/OPSS/MDS/WLS; confirm for your FR 14.1.2 media.
+#component=STB
+#component=OPSS
+#component=IAU
+#component=IAU_APPEND
+#component=IAU_VIEWER
+#component=WLS
+
+# Auto-select dependent components
+#-selectDependentsForComponents=true
+
+# --- Schema user passwords ---
+#useSamePasswordForAllSchemaUsers=true
+# Many RCU versions use a separate schema password field; if your generated template uses a different key, follow it.
+#schemaPassword={{ db_pass }}
+-----------------------------------------------------
+#RCU Operation - createRepository, generateScript, dataLoad, dropRepository
+operation=createRepository
+
+#Enter the database connection details in the supported format. Database Connect String. This can be specified in the following format - For Oracle Database: host:port:SID OR host:port/service , For SQLServer, IBM DB2, MySQL and JavaDB Database: Server name/host:port:databaseName. For RAC database, specify VIP name or one of the Node name as Host name.For SCAN enabled RAC database, specify SCAN host as Host name.
+connectString={{ db_connect }}
+
+#Database Type - [ORACLE|SQLSERVER|IBMDB2|EBR|MYSQL] - default is ORACLE
+databaseType=ORACLE
+
+#Database User
+dbUser=sys
+
+#Database Role - sysdba or Normal
+dbRole=sysdba
+
+#This is applicable only for database type - EBR
+#edition=
+
+#Prefix to be used for the schema. This is optional for non-prefixable components.
+schemaPrefix=TST
+
+#List of components separated by comma. Remove the components which are not needed.
+componentList=STB,IAU_APPEND,OPSS,UCSUMS,IAU,MDS,IAU_VIEWER,WLS
+
+#Specify whether dependent components of the given componentList have to be selected. true | false - default is false
+#selectDependentsForComponents=false
+
+#If below property is set to true, then all the schemas specified will be set to the same password.
+#useSamePasswordForAllSchemaUsers=false
+
+#This allows user to skip cleanup on failure. yes | no. Default is no.
+#skipCleanupOnFailure=no
+
+#This allows user to skip dropping of table spaces during cleanup on failure. yes | no. Default is no.
+#skipTableSpaceDropOnFailure=no
+
+#Yes | No - default is No. This allows user to skip dropping tablespace during drop repository operation
+#skipTablespaceDrop=no
+
+#Yes | No - default is Yes. This is applicable only for database type - SQLSERVER.
+#unicodeSupport=no
+
+#Location of ComponentInfo xml file - optional.
+#compInfoXMLLocation=
+
+#Location of Storage xml file - optional
+#storageXMLLocation=
+
+#Location to generate the system load scripts.
+#scriptLocation=
+
+#Absolute path of Wallet directory. If wallet is not provided, passwords will be prompted.
+walletDir=/tmp/oracle_install/wallet
+
+#true | false - default is false. RCU will create encrypted tablespace if TDE is enabled in the database.
+#encryptTablespace=false
+
+#true | false - default is false. RCU will create datafiles using Oracle-Managed Files (OMF) naming format if value set to true.
+#honorOMF=false
+
+#Tablespace properties for the component, STB. Enable the property only if the tablespace properties need to be overridden.
+#STB.tablespaceProperties=
+
+#Temporary tablespace properties for the component, STB. Enable the property only if the temp tablespace properties need to be overridden.
+#STB.tempTablespaceProperties=
+
+#Tablespace properties for the component, OPSS. Enable the property only if the tablespace properties need to be overridden.
+#OPSS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, OPSS. Enable the property only if the temp tablespace properties need to be overridden.
+#OPSS.tempTablespaceProperties=
+
+#Tablespace properties for the component, UCSUMS. Enable the property only if the tablespace properties need to be overridden.
+#UCSUMS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, UCSUMS. Enable the property only if the temp tablespace properties need to be overridden.
+#UCSUMS.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU. Enable the property only if the tablespace properties need to be overridden.
+#IAU.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU_APPEND. Enable the property only if the tablespace properties need to be overridden.
+#IAU_APPEND.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU_APPEND. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU_APPEND.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU_VIEWER. Enable the property only if the tablespace properties need to be overridden.
+#IAU_VIEWER.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU_VIEWER. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU_VIEWER.tempTablespaceProperties=
+
+#Tablespace properties for the component, MDS. Enable the property only if the tablespace properties need to be overridden.
+#MDS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, MDS. Enable the property only if the temp tablespace properties need to be overridden.
+#MDS.tempTablespaceProperties=
+
+#Tablespace properties for the component, WLS. Enable the property only if the tablespace properties need to be overridden.
+#WLS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, WLS. Enable the property only if the temp tablespace properties need to be overridden.
+#WLS.tempTablespaceProperties=
+
+#Tablespace properties for the component, STB. Enable the property only if the tablespace properties need to be overridden.
+#STB.tablespaceProperties=
+
+#Temporary tablespace properties for the component, STB. Enable the property only if the temp tablespace properties need to be overridden.
+#STB.tempTablespaceProperties=
+
+#Tablespace properties for the component, STB. Enable the property only if the tablespace properties need to be overridden.
+#STB.tablespaceProperties=
+
+#Temporary tablespace properties for the component, STB. Enable the property only if the temp tablespace properties need to be overridden.
+#STB.tempTablespaceProperties=
+
+#Tablespace properties for the component, OPSS. Enable the property only if the tablespace properties need to be overridden.
+#OPSS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, OPSS. Enable the property only if the temp tablespace properties need to be overridden.
+#OPSS.tempTablespaceProperties=
+
+#Tablespace properties for the component, OPSS. Enable the property only if the tablespace properties need to be overridden.
+#OPSS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, OPSS. Enable the property only if the temp tablespace properties need to be overridden.
+#OPSS.tempTablespaceProperties=
+
+#Tablespace properties for the component, UCSUMS. Enable the property only if the tablespace properties need to be overridden.
+#UCSUMS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, UCSUMS. Enable the property only if the temp tablespace properties need to be overridden.
+#UCSUMS.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU. Enable the property only if the tablespace properties need to be overridden.
+#IAU.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU_APPEND. Enable the property only if the tablespace properties need to be overridden.
+#IAU_APPEND.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU_APPEND. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU_APPEND.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU_VIEWER. Enable the property only if the tablespace properties need to be overridden.
+#IAU_VIEWER.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU_VIEWER. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU_VIEWER.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU. Enable the property only if the tablespace properties need to be overridden.
+#IAU.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU_APPEND. Enable the property only if the tablespace properties need to be overridden.
+#IAU_APPEND.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU_APPEND. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU_APPEND.tempTablespaceProperties=
+
+#Tablespace properties for the component, IAU_VIEWER. Enable the property only if the tablespace properties need to be overridden.
+#IAU_VIEWER.tablespaceProperties=
+
+#Temporary tablespace properties for the component, IAU_VIEWER. Enable the property only if the temp tablespace properties need to be overridden.
+#IAU_VIEWER.tempTablespaceProperties=
+
+#Tablespace properties for the component, MDS. Enable the property only if the tablespace properties need to be overridden.
+#MDS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, MDS. Enable the property only if the temp tablespace properties need to be overridden.
+#MDS.tempTablespaceProperties=
+
+#Tablespace properties for the component, MDS. Enable the property only if the tablespace properties need to be overridden.
+#MDS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, MDS. Enable the property only if the temp tablespace properties need to be overridden.
+#MDS.tempTablespaceProperties=
+
+#Tablespace properties for the component, WLS. Enable the property only if the tablespace properties need to be overridden.
+#WLS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, WLS. Enable the property only if the temp tablespace properties need to be overridden.
+#WLS.tempTablespaceProperties=
+
+#Tablespace properties for the component, WLS. Enable the property only if the tablespace properties need to be overridden.
+#WLS.tablespaceProperties=
+
+#Temporary tablespace properties for the component, WLS. Enable the property only if the temp tablespace properties need to be overridden.
+#WLS.tempTablespaceProperties=
+

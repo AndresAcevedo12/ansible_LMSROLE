@@ -1,0 +1,35 @@
+---
+# Default variables for WLS installation
+
+# Java configuration
+jdk_version: "21"
+java_home: "/opt/srs/weblogic/jdk-21.0.7"
+jdk_rpm_file: "jdk-21.0.9_linux-x64_bin.rpm"
+jdk_source_path: "/home/aacevedo/Ansible_LMS/jdk/"
+
+# FMW configuration
+wls_version: "14.1.2.0.0"
+fmw_source_path: "/home/aacevedo/Ansible_LMS/fmw/"
+fmw_installer_jar: "fmw_14.1.2.0.0_infrastructure.jar"
+fmw_response: "fmw_response.rsp"
+fmw_install_dir: "/opt/srs/weblogic"
+oracle_home: "{{ fmw_install_dir }}/WLS_1421/Oracle_Home"
+oracle_inventory: "{{ fmw_install_dir }}/oraInventory"
+oracle_inventory_group: "oinstall"
+oracle_user: "aacevedo"
+
+#FR Configuration
+fr_installer_bin: "fmw_14.1.2.0.0_fr_linux64.bin"
+fr_source_path: "/home/aacevedo/Ansible_LMS/fr/"
+fr_response: "fr_response.rsp"
+
+#RCU configuration
+rcu_response: "rcu_response.rsp"
+
+# Temporary directories
+temp_dir: "/tmp/wls_temp"
+install_temp_dir: "/tmp/oracle_install"
+
+# Database
+db_pass: ""
+db_connect: "10.255.255.254:1521/ORCLPDB1"

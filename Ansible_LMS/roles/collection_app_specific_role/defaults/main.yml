@@ -1,0 +1,78 @@
+---
+# Collection App Specific Role - Default Variables
+# This role creates WebLogic Server domain for Collection App
+
+# Domain configuration
+domain_name: "Collection_14C"
+domain_home: "/opt/srs/wlsdomain/Collection_14C"
+oracle_user: "grevanth"
+domain_recreate: false
+
+# JDK Configuration
+java_home: "/opt/srs/weblogic/jdk-21.0.7"
+
+# Domain mode
+domain_mode: "production"
+
+# Admin Server configuration
+admin_server_name: "AdminServer"
+admin_server_address: "0.0.0.0"
+admin_listen_port: 7001
+admin_ssl_listen_port: 7002
+admin_username: "weblogic"
+admin_password: "Revanth@123"
+nodemanager_password: "Revanth@1234"
+
+# Listen port configuration
+enable_listen_port: true
+listen_port: 7001
+enable_ssl_listen_port: true
+ssl_listen_port: 7002
+admin_listen_port_actual: 7001
+
+# Node Manager configuration
+nm_listen_port: 5556
+nm_listen_address: "172.23.199.107"
+# No authentication for Node Manager
+enable_nodemanager_auth: false
+# Node Manager connection type
+nm_connection_type: "plain"
+
+# Server configuration
+server_name: "{{ ansible_fqdn }}"
+
+# WebLogic installation paths
+wls_install_dir: "/opt/srs/weblogic"
+oracle_home: "{{ wls_install_dir }}/WLS_1421/Oracle_Home"
+
+# Temporary directories
+temp_dir: "/tmp/wls_temp"
+wlst_scripts_dir: "{{ temp_dir }}/wlst_scripts"
+wlst_script_name: "create_collection_app_domain.py"
+wlst_script_path: "{{ wlst_scripts_dir }}/{{ wlst_script_name }}"
+
+# SSL/Certificate configuration for WLST
+domain_truststore: "{{ domain_home }}/security/DemoTrust.p12"
+domain_truststore_password: "DemoTrustKeyStorePassPhrase"
+ca_cert_alias: "certgenca_{{ domain_name | lower }}"
+temp_ca_cert_path: "/tmp/ca_{{ domain_name | lower | replace('_', '') }}.pem"
+custom_truststore_path: "/tmp/wlst-trust-{{ domain_name | lower | replace('_', '') }}.jks"
+custom_truststore_password: "changeit"
+
+# Custom SSL keystores (use CA-signed certificates)
+# Set use_custom_identity=true to deploy identity.jks from files/ folder
+# Set use_custom_trust=true to deploy trust.jks from files/ folder
+use_custom_identity: false
+use_custom_trust: false
+custom_identity_keystore: "{{ domain_home }}/security/identity.jks"
+custom_trust_keystore: "{{ domain_home }}/security/trust.jks"
+custom_keystore_password: "changeit"
+
+# Remote Console deployment
+remote_console_war: "{{ oracle_home }}/wlserver/server/lib/wls-remote-console.war"
+admin_password_file: "/tmp/wls_pwd_{{ domain_name | lower | replace('_', '') }}.txt"
+
+managed_servers:
+  - srslao001_14C
+  - srslao002_14C
+  - srslao003_14C

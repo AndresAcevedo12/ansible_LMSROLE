@@ -1,0 +1,14 @@
+---
+# Example group variables for OHS servers
+
+# Override OHS-specific settings here
+ohs_listen_port: 7777
+ohs_ssl_listen_port: 4443
+
+# WebLogic backend servers
+admin_server_host: "wls-server-1"
+admin_server_port: 7001
+
+# OHS instance name
+instance_name: "ohs1"
+ohs_component_name: "ohs1"

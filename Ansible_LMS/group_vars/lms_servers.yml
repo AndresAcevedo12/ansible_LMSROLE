@@ -1,0 +1,12 @@
+---
+# Example group variables for WLS servers
+
+# Override WLS-specific settings here
+admin_server_port: 7001
+ssl_listen_port: 7002
+
+# Domain settings
+domain_name: "lms_domain"
+production_mode: false
+
+# Add managed servers configuration here if needed

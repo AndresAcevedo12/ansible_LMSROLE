@@ -1,0 +1,38 @@
+[ENGINE]
+
+#DO NOT CHANGE THIS.
+Response File Version=1.0.0.0.0
+
+[GENERIC]
+
+# Skip software updates
+DECLINE_AUTO_UPDATES=true
+
+# My Oracle Support (leave blank if declining updates)
+MOS_USERNAME=
+MOS_PASSWORD=<SECURE VALUE>
+
+# Local patch download location (only if you use it)
+AUTO_UPDATES_LOCATION=
+
+# Proxy (optional)
+SOFTWARE_UPDATES_PROXY_SERVER=
+SOFTWARE_UPDATES_PROXY_PORT=
+SOFTWARE_UPDATES_PROXY_USER=
+SOFTWARE_UPDATES_PROXY_PASSWORD=<SECURE VALUE>
+
+# --- REQUIRED ORACLE HOME FIELDS ---
+ORACLE_HOME={{ oracle_home }}
+ORACLE_HOME_PATH={{ oracle_home }}
+
+# --- REQUIRED: pick ONE install mode flag ---
+SOFTWARE_ONLY_TYPE=true
+BASIC_TYPE=false
+ADVANCED_TYPE=false
+
+# Keep your chosen install label
+INSTALL_TYPE=Forms and Reports Deployment
+
+# Inventory + group
+INVENTORY_DIRECTORY={{ oracle_inventory }}
+OPERATING_SYSTEM_GROUP={{ oracle_inventory_group }}

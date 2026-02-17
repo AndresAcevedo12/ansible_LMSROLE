@@ -1,0 +1,17 @@
+---
+# Group variables for Collection Web servers
+
+# Inherit from ohs_role defaults but override specific values
+ohs_listen_port: 8001
+ohs_ssl_listen_port: 8443
+
+# Collection Web specific
+domain_name: "collection_web_domain"
+ohs_component_name: "collection_web_ohs"
+collection_web_context: "/collection"
+collection_web_backend_host: "localhost"
+collection_web_backend_port: 9001
+
+# Admin credentials (used by WLS collection app role too)
+admin_username: "weblogic"
+admin_password: "Revanth@123"

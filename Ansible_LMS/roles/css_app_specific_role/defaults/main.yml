@@ -1,0 +1,265 @@
+---
+# CSS App Specific Role - Default Variables
+# This role creates WebLogic Server domain for CSS App
+
+# Domain configuration
+domain_name: "CSSLAO_14C"
+domain_home: "/opt/srs/wlsdomain/CSSLAO_14C"
+oracle_user: "grevanth"
+domain_recreate: false
+
+# JDK Configuration
+java_home: "/opt/srs/weblogic/jdk-21.0.7"
+
+# Domain mode
+domain_mode: "production"
+
+# Admin Server configuration
+admin_server_name: "AdminServer"
+admin_server_address: "0.0.0.0"
+admin_listen_port: 8003  # HTTP port (disabled by default)
+admin_ssl_listen_port: 8004  # HTTPS port
+admin_username: "weblogic"
+admin_password: "Revanth@123"
+nodemanager_password: "Revanth@1234"
+
+
+# Listen port configuration
+enable_listen_port: false  # AdminServer HTTP disabled
+listen_port: 8003
+enable_ssl_listen_port: true
+ssl_listen_port: 8004
+
+# Node Manager configuration
+nm_listen_port: 5556
+nm_listen_address: "172.23.199.107"
+enable_nodemanager_auth: false
+nm_connection_type: "plain"  # CSS uses plain node manager
+
+# Server configuration
+server_name: "{{ ansible_fqdn }}"
+
+# WebLogic installation paths
+wls_install_dir: "/opt/srs/weblogic"
+oracle_home: "{{ wls_install_dir }}/WLS_1421/Oracle_Home"
+
+# Temporary directories
+temp_dir: "/tmp/wls_temp"
+wlst_scripts_dir: "{{ temp_dir }}/wlst_scripts"
+wlst_script_name: "create_css_app_domain.py"
+wlst_script_path: "{{ wlst_scripts_dir }}/{{ wlst_script_name }}"
+
+# SSL/Certificate configuration for WLST
+domain_truststore: "{{ domain_home }}/security/DemoTrust.p12"
+domain_truststore_password: "DemoTrustKeyStorePassPhrase"
+ca_cert_alias: "certgenca_{{ domain_name | lower }}"
+temp_ca_cert_path: "/tmp/ca_{{ domain_name | lower | replace('_', '') }}.pem"
+custom_truststore_path: "/tmp/wlst-trust-{{ domain_name | lower | replace('_', '') }}.jks"
+custom_truststore_password: "changeit"
+
+# Custom SSL keystores (use CA-signed certificates)
+use_custom_identity: false
+use_custom_trust: false
+custom_identity_keystore: "{{ domain_home }}/security/identity.jks"
+custom_trust_keystore: "{{ domain_home }}/security/trust.jks"
+custom_keystore_password: "changeit"
+
+# Remote Console deployment
+remote_console_war: "{{ oracle_home }}/wlserver/server/lib/wls-remote-console.war"
+admin_password_file: "/tmp/wls_pwd_{{ domain_name | lower | replace('_', '') }}.txt"
+
+# ========================================
+# CSS Managed Servers Configuration
+# ========================================
+
+# 7 Managed Servers for CSS (country-specific + web services)
+css_managed_servers:
+  - name: "csslao001_14c"
+    listen_port: 7050
+    listen_port_enabled: false
+    ssl_listen_port: 15012
+    admin_port: 9003
+    country: "Chile"
+    heap_size: "3072m"
+    new_gen_size: "1024m"
+    metaspace_size: "512m"
+    classpath: "$CLASSPATH:/opt/srs/wlsdomain/CSSLAO_14C/gmac_css/config_12"
+    
+  - name: "csslao002_14c"
+    listen_port: 7052
+    listen_port_enabled: false
+    ssl_listen_port: 15022
+    admin_port: 9004
+    country: "Columbia"
+    heap_size: "3072m"
+    new_gen_size: "1024m"
+    metaspace_size: "512m"
+    classpath: "$CLASSPATH:/opt/srs/wlsdomain/CSSLAO_14C/gmac_css/config_13"
+    
+  - name: "csslao003_14c"
+    listen_port: 7054
+    listen_port_enabled: false
+    ssl_listen_port: 15032
+    admin_port: 9005
+    country: "Brazil"
+    heap_size: "3072m"
+    new_gen_size: "1024m"
+    metaspace_size: "512m"
+    classpath: "$CLASSPATH:/opt/srs/wlsdomain/CSSLAO_14C/gmac_css/config_11"
+    
+  - name: "csslao004_14c"
+    listen_port: 7056
+    listen_port_enabled: false
+    ssl_listen_port: 15042
+    admin_port: 9006
+    country: "Mexico"
+    heap_size: "3072m"
+    new_gen_size: "1024m"
+    metaspace_size: "512m"
+    classpath: "$CLASSPATH:/opt/srs/wlsdomain/CSSLAO_14C/gmac_css/config_14"
+    
+  - name: "cssclco005_14c"
+    listen_port: 7058
+    listen_port_enabled: false
+    ssl_listen_port: 15052
+    admin_port: 9007
+    country: "LAO"
+    heap_size: "6144m"  # Larger heap for web services
+    new_gen_size: "1024m"
+    metaspace_size: "512m"
+    classpath: ""  # No custom classpath
+    
+  - name: "csslao006_14c"
+    listen_port: 15061
+    listen_port_enabled: true  # HTTP enabled for this server
+    ssl_listen_port: 15062
+    admin_port: 9008
+    country: "LAO"
+    heap_size: "6144m"  # Larger heap for web services
+    new_gen_size: "1024m"
+    metaspace_size: "512m"
+    classpath: ""
+    
+  - name: "csslao007_14c"
+    listen_port: 15071
+    listen_port_enabled: true  # HTTP enabled for this server
+    ssl_listen_port: 15072
+    admin_port: 9009
+    country: "LAO"
+    heap_size: "6144m"  # Larger heap for web services
+    new_gen_size: "1024m"
+    metaspace_size: "512m"
+    classpath: ""
+
+# ========================================
+# JVM Arguments Configuration
+# ========================================
+
+# Common JVM arguments for all CSS servers
+common_jvm_args:
+  - "-Djava.awt.headless=true"
+  - "-Xnoclassgc"
+  - "-XX:+PrintGCDetails"
+  - "-XX:+HeapDumpOnOutOfMemoryError"
+  - "-Dweblogic.security.SSL.minimumProtocolVersion=TLSv1.2"
+  - "-Djdk.tls.client.protocols=TLSv1.2"
+  - "-Dhttps.protocols=TLSv1.2"
+  - "-Djavax.xml.soap.MessageFactory=com.sun.xml.messaging.saaj.soap.ver1_1.SOAPMessageFactory1_1Impl"
+  - "-Djavax.xml.soap.SOAPConnectionFactory=weblogic.wsee.saaj.SOAPConnectionFactoryImpl"
+  - "-Djdk.tls.ephemeralDHKeySize=2048"
+
+# Splunk instrumentation (enable if needed)
+splunk_enabled: false
+splunk_agent_path: "/lib/splunk-instrumentation/splunk-otel-javaagent.jar"
+splunk_deployment_env: "SRS_CSS_PreProd"
+
+# ========================================
+# CSS Datasource Configuration
+# ========================================
+
+datasource_enabled: true
+
+# Country-specific GridLink datasources
+css_datasources:
+  - name: "CSS_GOLD_CHL"
+    jndi_name: "jdbc/CSS_GOLD_CHL"
+    target: "csslao001_14c"
+    country: "Chile"
+    db_service: "CSSCHL.localdomain"
+    db_scan_host: "172.23.199.107"
+    db_scan_port: 1521
+    ons_nodes: "172.23.199.107:6200"
+    db_user: "css_chile"
+    db_password: "Revanth@123"
+    
+  - name: "CSS_GOLD_COL"
+    jndi_name: "jdbc/CSS_GOLD_COL"
+    target: "csslao002_14c"
+    country: "Colombia"
+    db_service: "CSSCOL.localdomain"
+    db_scan_host: "172.23.199.107"
+    db_scan_port: 1521
+    ons_nodes: "172.23.199.107:6200"
+    db_user: "css_colombia"
+    db_password: "Revanth@123"
+    
+  - name: "CSS_GOLD_BR"
+    jndi_name: "jdbc/CSS_GOLD_BR"
+    target: "csslao003_14c"
+    country: "Brazil"
+    db_service: "CSSBR.localdomain"
+    db_scan_host: "172.23.199.107"
+    db_scan_port: 1521
+    ons_nodes: "172.23.199.107:6200"
+    db_user: "css_brazil"
+    db_password: "Revanth@123"
+    
+  - name: "CSS_GOLD_MEX"
+    jndi_name: "jdbc/CSS_GOLD_MEX"
+    target: "csslao004_14c"
+    country: "Mexico"
+    db_service: "CSSMEX.localdomain"
+    db_scan_host: "172.23.199.107"
+    db_scan_port: 1521
+    ons_nodes: "172.23.199.107:6200"
+    db_user: "css_mexico"
+    db_password: "Revanth@123"
+
+# Lending datasources for web services servers
+lending_datasources:
+  - name: "lendingDataSource_11"
+    jndi_name: "jdbc/lendingDataSource_11"
+    target: "cssclco005_14c"
+    db_service: "LEND11.localdomain"
+  - name: "lendingDataSource_12"
+    jndi_name: "jdbc/lendingDataSource_12"
+    target: "cssclco005_14c"
+    db_service: "LEND12.localdomain"
+  - name: "lendingDataSource_13"
+    jndi_name: "jdbc/lendingDataSource_13"
+    target: "cssclco005_14c"
+    db_service: "LEND13.localdomain"
+  - name: "lendingDataSource_14"
+    jndi_name: "jdbc/lendingDataSource_14"
+    target: "cssclco005_14c"
+    db_service: "LEND14.localdomain"
+
+# Datasource connection pool settings
+datasource_stmt_cache_type: "LRU"
+datasource_stmt_cache_size: 10
+datasource_init_capacity: 10
+datasource_max_capacity: 100
+datasource_min_capacity: 10
+datasource_test_on_reserve: true
+datasource_test_frequency: 120
+datasource_test_table: "SQL SELECT 1 FROM DUAL"
+datasource_global_txn_protocol: "OnePhaseCommit"
+datasource_db_driver: "oracle.jdbc.xa.client.OracleXADataSource"
+datasource_db_protocol: "tcp"
+
+# ========================================
+# Machine Configuration
+# ========================================
+machine_name: "Machine_CSS_14C"
+machine_listen_address: "{{ nm_listen_address }}"
+machine_listen_port: "{{ nm_listen_port }}"

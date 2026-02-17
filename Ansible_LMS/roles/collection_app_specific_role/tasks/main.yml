@@ -1,0 +1,744 @@
+---
+- name: Verify Java installation at expected location
+  stat:
+    path: "{{ java_home }}/bin/java"
+  register: java_exists
+  failed_when: not java_exists.stat.exists
+
+- name: Create directory for WLST scripts
+  file:
+    path: "{{ wlst_scripts_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Create WLST script for Collection App WLS domain
+  template:
+    src: "{{ wlst_script_name }}"
+    dest: "{{ wlst_script_path }}"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Check if domain directory exists
+  stat:
+    path: "{{ domain_home }}"
+  register: domain_dir_stat
+
+- name: Fail if domain directory is not empty and recreate not enabled
+  fail:
+    msg: "Domain directory {{ domain_home }} is not empty. Set domain_recreate=true to recreate."
+  when:
+    - domain_dir_stat.stat.exists
+    - domain_dir_stat.stat.isdir
+    - not domain_recreate
+
+- name: Remove existing domain directory when recreate is enabled
+  file:
+    path: "{{ domain_home }}"
+    state: absent
+  when:
+    - domain_dir_stat.stat.exists
+    - domain_dir_stat.stat.isdir
+    - domain_recreate
+
+- name: Create Collection App WLS domain using WLST
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    export JAVA_HOME={{ java_home }}
+    export PATH={{ java_home }}/bin:$PATH
+    {{ oracle_home }}/oracle_common/common/bin/wlst.sh \
+      {{ wlst_script_path }}
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    ORACLE_HOME: "{{ oracle_home }}"
+    PATH: "{{ java_home }}/bin:/usr/bin:/bin"
+  args:
+    creates: "{{ domain_home }}/config/config.xml"
+    executable: /bin/bash
+
+# Update Node Manager properties in domain to configure it
+- name: Update nodemanager.properties in domain
+  lineinfile:
+    path: "{{ domain_home }}/nodemanager/nodemanager.properties"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    create: yes
+  loop:
+    - { regexp: '^SecureListener=', line: 'SecureListener=false' }
+    - { regexp: '^AuthenticationEnabled=', line: 'AuthenticationEnabled=false' }
+    - { regexp: '^ListenAddress=', line: 'ListenAddress={{ nm_listen_address }}' }
+    - { regexp: '^ListenPort=', line: 'ListenPort={{ nm_listen_port }}' }
+    - { regexp: '^NodeManagerHome=', line: 'NodeManagerHome={{ domain_home }}/nodemanager' }
+    - { regexp: '^DomainsFile=', line: 'DomainsFile={{ domain_home }}/nodemanager/nodemanager.domains' }
+    - { regexp: '^LogFile=', line: 'LogFile={{ domain_home }}/nodemanager/nodemanager.log' }
+    - { regexp: '^PropertiesVersion=', line: 'PropertiesVersion=14.1.2' }
+    - { regexp: '^DomainsDirRemoteSharingEnabled=', line: 'DomainsDirRemoteSharingEnabled=false' }
+    - { regexp: '^StartScriptEnabled=', line: 'StartScriptEnabled=true' }
+    - { regexp: '^StopScriptEnabled=', line: 'StopScriptEnabled=true' }
+    - { regexp: '^JavaHome=', line: 'JavaHome={{ java_home }}' }
+    - { regexp: '^NMConnectType=', line: 'NMConnectType={{ nm_connection_type }}' }
+    - { regexp: '^NativeVersionEnabled=', line: 'NativeVersionEnabled=false' }
+
+- name: Create Node Manager username configuration file
+  become: yes
+  become_user: "{{ oracle_user }}"
+  copy:
+    content: "{{ admin_username }}"
+    dest: "{{ domain_home }}/nodemanager/nm_username.properties"
+    owner: "{{ oracle_user }}"
+    mode: '0600'
+
+- name: Create Node Manager password configuration file
+  become: yes
+  become_user: "{{ oracle_user }}"
+  copy:
+    content: "{{ nodemanager_password }}"
+    dest: "{{ domain_home }}/nodemanager/nm_password.properties"
+    owner: "{{ oracle_user }}"
+    mode: '0600'
+
+# ========================================
+# SSL Certificate Trust Configuration
+# ========================================
+
+# Optional: Deploy custom identity keystore if provided in files folder
+- name: Check if custom identity keystore exists in files folder
+  local_action:
+    module: stat
+    path: "{{ playbook_dir }}/files/identity.jks"
+  register: custom_identity_jks
+  become: no
+
+- name: Auto-enable custom identity keystore when file exists
+  set_fact:
+    use_custom_identity: true
+  when: custom_identity_jks.stat.exists
+
+- name: Deploy custom identity keystore to domain
+  become: yes
+  become_user: "{{ oracle_user }}"
+  copy:
+    src: "files/identity.jks"
+    dest: "{{ domain_home }}/security/identity.jks"
+    owner: "{{ oracle_user }}"
+    mode: '0600'
+    backup: yes
+  when: 
+    - custom_identity_jks.stat.exists
+    - use_custom_identity | default(false)
+
+- name: Check if custom trust keystore exists in files folder
+  local_action:
+    module: stat
+    path: "{{ playbook_dir }}/files/trust.jks"
+  register: custom_trust_jks
+  become: no
+
+- name: Auto-enable custom trust keystore when file exists
+  set_fact:
+    use_custom_trust: true
+  when: custom_trust_jks.stat.exists
+
+- name: Deploy custom trust keystore to domain
+  become: yes
+  become_user: "{{ oracle_user }}"
+  copy:
+    src: "files/trust.jks"
+    dest: "{{ domain_home }}/security/trust.jks"
+    owner: "{{ oracle_user }}"
+    mode: '0600'
+    backup: yes
+  when: 
+    - custom_trust_jks.stat.exists
+    - use_custom_trust | default(false)
+
+- name: Display custom keystore deployment status
+  debug:
+    msg: |
+      Custom Identity Keystore: {{ 'DEPLOYED' if (custom_identity_jks.stat.exists and use_custom_identity | default(false)) else 'Using WebLogic default' }}
+      Custom Trust Keystore: {{ 'DEPLOYED' if (custom_trust_jks.stat.exists and use_custom_trust | default(false)) else 'Using WebLogic default' }}
+  when: custom_identity_jks.stat.exists or custom_trust_jks.stat.exists
+
+- name: Find CA certificate alias in domain truststore
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    {{ java_home }}/bin/keytool -list -v \
+      -keystore "{{ domain_truststore }}" \
+      -storepass "{{ domain_truststore_password }}" | \
+      grep -i "Alias name:" | grep -i "certgenca" | head -n1 | \
+      awk -F': ' '{print $2}'
+  register: ca_alias_found
+  changed_when: false
+  when: not (use_custom_identity | default(false))
+
+- name: Set CA certificate alias fact
+  set_fact:
+    actual_ca_cert_alias: "{{ ca_alias_found.stdout | trim }}"
+  when: not (use_custom_identity | default(false))
+
+- name: Debug CA certificate alias
+  debug:
+    msg: "Found CA certificate alias: {{ actual_ca_cert_alias }}"
+  when: not (use_custom_identity | default(false))
+
+- name: Extract CA certificate from domain truststore
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    {{ java_home }}/bin/keytool -exportcert -rfc \
+      -keystore "{{ domain_truststore }}" \
+      -storepass "{{ domain_truststore_password }}" \
+      -alias "{{ actual_ca_cert_alias }}" \
+      -file "{{ temp_ca_cert_path }}"
+  args:
+    creates: "{{ temp_ca_cert_path }}"
+    executable: /bin/bash
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+  when: not (use_custom_identity | default(false))
+
+- name: Create custom JKS truststore with CA certificate
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    {{ java_home }}/bin/keytool -importcert -noprompt \
+      -storetype JKS \
+      -alias "ca_{{ domain_name | lower }}" \
+      -file "{{ temp_ca_cert_path }}" \
+      -keystore "{{ custom_truststore_path }}" \
+      -storepass "{{ custom_truststore_password }}"
+  args:
+    creates: "{{ custom_truststore_path }}"
+    executable: /bin/bash
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+  when: not (use_custom_identity | default(false))
+
+- name: Verify CA certificate import
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    {{ java_home }}/bin/keytool -list \
+      -keystore "{{ custom_truststore_path }}" \
+      -storepass "{{ custom_truststore_password }}" | grep -i "ca_{{ domain_name | lower }}"
+  register: truststore_verification
+  changed_when: false
+  failed_when: truststore_verification.rc != 0
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+  when: not (use_custom_identity | default(false))
+
+# ========================================
+# WebLogic Remote Console Deployment
+# ========================================
+
+- name: Create AdminServer security directory
+  become: yes
+  become_user: "{{ oracle_user }}"
+  file:
+    path: "{{ domain_home }}/servers/AdminServer/security"
+    state: directory
+    owner: "{{ oracle_user }}"
+    mode: '0700'
+
+- name: Create boot.properties for AdminServer
+  become: yes
+  become_user: "{{ oracle_user }}"
+  copy:
+    content: |
+      username={{ admin_username }}
+      password={{ admin_password }}
+    dest: "{{ domain_home }}/servers/AdminServer/security/boot.properties"
+    owner: "{{ oracle_user }}"
+    mode: '0600'
+
+- name: Create security directories for managed servers
+  become: yes
+  become_user: "{{ oracle_user }}"
+  file:
+    path: "{{ domain_home }}/servers/{{ item }}/security"
+    state: directory
+    owner: "{{ oracle_user }}"
+    mode: '0700'
+  loop:
+    - srslao001_14C
+    - srslao002_14C
+    - srslao003_14C
+
+- name: Create boot.properties for managed servers
+  become: yes
+  become_user: "{{ oracle_user }}"
+  copy:
+    content: |
+      username={{ admin_username }}
+      password={{ admin_password }}
+    dest: "{{ domain_home }}/servers/{{ item }}/security/boot.properties"
+    owner: "{{ oracle_user }}"
+    mode: '0600'
+  loop:
+    - srslao001_14C
+    - srslao002_14C
+    - srslao003_14C
+
+- name: Create nodemanager data directories for managed servers
+  become: yes
+  become_user: "{{ oracle_user }}"
+  file:
+    path: "{{ domain_home }}/servers/{{ item }}/data/nodemanager"
+    state: directory
+    owner: "{{ oracle_user }}"
+    mode: '0755'
+  loop:
+    - srslao001_14C
+    - srslao002_14C
+    - srslao003_14C
+
+- name: Create startup.properties for managed servers
+  become: yes
+  become_user: "{{ oracle_user }}"
+  copy:
+    content: |
+      # Admin Server URL for managed server to connect (use SSL port 7002)
+      AdminURL=t3s://{{ admin_server_address if admin_server_address != '0.0.0.0' else 'localhost' }}:{{ admin_ssl_listen_port }}
+      # Arguments to pass to managed server startup
+      Arguments=
+      # Use startManagedWebLogic.sh instead of startWebLogic.sh
+      NMControlCommand=true
+    dest: "{{ domain_home }}/servers/{{ item }}/data/nodemanager/startup.properties"
+    owner: "{{ oracle_user }}"
+    mode: '0644'
+  loop:
+    - srslao001_14C
+    - srslao002_14C
+    - srslao003_14C
+
+- name: Create AdminServer logs directory
+  become: yes
+  become_user: "{{ oracle_user }}"
+  file:
+    path: "{{ domain_home }}/servers/AdminServer/logs"
+    state: directory
+    owner: "{{ oracle_user }}"
+    mode: '0755'
+
+- name: Create admin password file for WLST
+  copy:
+    content: "{{ admin_password }}"
+    dest: "{{ admin_password_file }}"
+    owner: "{{ oracle_user }}"
+    mode: '0600'
+
+# ========================================
+# Node Manager Start
+# ========================================
+
+- name: Check if Node Manager is already running
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    if [ -f "{{ domain_home }}/nodemanager/nodemanager.pid" ]; then
+      pid=$(cat {{ domain_home }}/nodemanager/nodemanager.pid)
+      if ps -p $pid > /dev/null 2>&1; then
+        echo "running"
+      else
+        echo "stopped"
+      fi
+    else
+      echo "stopped"
+    fi
+  args:
+    executable: /bin/bash
+  register: nm_status
+  changed_when: false
+
+- name: Create Node Manager logs directory
+  become: yes
+  become_user: "{{ oracle_user }}"
+  file:
+    path: "{{ domain_home }}/nodemanager/logs"
+    state: directory
+    owner: "{{ oracle_user }}"
+    mode: '0755'
+
+- name: Start Node Manager (async)
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    cd {{ domain_home }}/nodemanager
+    if [ -x /usr/bin/nohup ]; then
+      /usr/bin/nohup {{ domain_home }}/bin/startNodeManager.sh </dev/null \
+        > {{ domain_home }}/nodemanager/logs/nodemanager_startup.log 2>&1 &
+    elif command -v setsid >/dev/null 2>&1; then
+      setsid {{ domain_home }}/bin/startNodeManager.sh </dev/null \
+        > {{ domain_home }}/nodemanager/logs/nodemanager_startup.log 2>&1 &
+    else
+      {{ domain_home }}/bin/startNodeManager.sh </dev/null \
+        > {{ domain_home }}/nodemanager/logs/nodemanager_startup.log 2>&1 &
+    fi
+    
+    echo "Node Manager startup initiated"
+    /bin/sleep 5
+  args:
+    executable: /bin/bash
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    PATH: "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:{{ java_home }}/bin"
+  when: nm_status.stdout == "stopped"
+
+- name: Wait for Node Manager to start
+  wait_for:
+    host: "{{ nm_listen_address if nm_listen_address != '0.0.0.0' else '127.0.0.1' }}"
+    port: "{{ nm_listen_port }}"
+    delay: 5
+    timeout: 120
+  when: nm_status.stdout == "stopped"
+
+- name: Verify Node Manager is listening
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    if [ -f "{{ domain_home }}/nodemanager/nodemanager.log" ]; then
+      tail -20 {{ domain_home }}/nodemanager/nodemanager.log | grep -i "Listener started on port" || echo "Node Manager started"
+    else
+      netstat -an | grep {{ nm_listen_port }} | grep LISTEN && echo "Port listening"
+    fi
+  args:
+    executable: /bin/bash
+  register: nm_verify
+  changed_when: false
+
+- name: Display Node Manager status
+  debug:
+    msg: |
+      Node Manager Status: {{ nm_status.stdout }}
+      Node Manager is now listening on {{ nm_listen_address }}:{{ nm_listen_port }}
+      Node Manager can control managed servers: srslao001_14C, srslao002_14C, srslao003_14C
+
+# ========================================
+# Admin Server Start
+# ========================================
+
+- name: Create WLST script for fixing security realm (before AdminServer start)
+  template:
+    src: "fix_security_realm.py"
+    dest: "{{ wlst_scripts_dir }}/fix_security_realm.py"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Fix security realm and disable LDAP authentication (offline)
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    cd {{ domain_home }}
+    export JAVA_HOME={{ java_home }}
+    export ORACLE_HOME={{ oracle_home }}
+    export PATH={{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+    {{ oracle_home }}/oracle_common/common/bin/wlst.sh \
+      {{ wlst_scripts_dir }}/fix_security_realm.py
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    ORACLE_HOME: "{{ oracle_home }}"
+    PATH: "{{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+  register: realm_fix
+  changed_when: "'Security realm configuration completed' in realm_fix.stdout"
+
+- name: Start AdminServer (async)
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    cd {{ domain_home }}
+    
+    # Stop AdminServer if running to load realm changes
+    if pgrep -f "Dweblogic.Name=AdminServer" > /dev/null; then
+      echo "Stopping existing AdminServer to load security realm changes..."
+      pkill -9 -f "Dweblogic.Name=AdminServer"
+      sleep 5
+    fi
+    
+    # Start AdminServer
+    if [ -x /usr/bin/nohup ]; then
+      /usr/bin/nohup {{ domain_home }}/bin/startWebLogic.sh </dev/null \
+        > {{ domain_home }}/servers/AdminServer/logs/startup.log 2>&1 &
+    elif command -v setsid >/dev/null 2>&1; then
+      setsid {{ domain_home }}/bin/startWebLogic.sh </dev/null \
+        > {{ domain_home }}/servers/AdminServer/logs/startup.log 2>&1 &
+    else
+      {{ domain_home }}/bin/startWebLogic.sh </dev/null \
+        > {{ domain_home }}/servers/AdminServer/logs/startup.log 2>&1 &
+    fi
+    
+    echo "AdminServer startup initiated"
+    /bin/sleep 10
+  args:
+    executable: /bin/bash
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    ORACLE_HOME: "{{ oracle_home }}"
+    PATH: "{{ java_home }}/bin:$PATH"
+
+- name: Wait for AdminServer to reach RUNNING state (log)
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    if [ -f "{{ domain_home }}/servers/AdminServer/logs/AdminServer.log" ]; then
+      grep -q "Server state changed to RUNNING" {{ domain_home }}/servers/AdminServer/logs/AdminServer.log
+    else
+      exit 1
+    fi
+  args:
+    executable: /bin/bash
+  register: running_check
+  retries: 60
+  delay: 10
+  until: running_check.rc == 0
+  changed_when: false
+
+
+- name: Verify AdminServer SSL port is listening
+  wait_for:
+    host: 127.0.0.1
+    port: "{{ admin_ssl_listen_port }}"
+    delay: 5
+    timeout: 300
+
+- name: Reset admin user in embedded LDAP (after AdminServer is RUNNING)
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    {{ java_home }}/bin/java -cp "{{ oracle_home }}/wlserver/server/lib/weblogic.jar" \
+      weblogic.security.utils.AdminAccount \
+      "{{ admin_username }}" "{{ admin_password }}" \ 
+      "{{ domain_home }}"
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    ORACLE_HOME: "{{ oracle_home }}"
+  register: admin_account_reset
+  changed_when: false
+
+- name: Deploy WebLogic Remote Console
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    export JAVA_HOME={{ java_home }}
+    export WLST_PROPERTIES="-Dweblogic.security.TrustKeyStore=CustomTrust \
+    -Dweblogic.security.CustomTrustKeyStoreFileName={{ custom_truststore_path }} \
+    -Dweblogic.security.CustomTrustKeyStoreType=JKS \
+    -Dweblogic.security.CustomTrustKeyStorePassPhrase={{ custom_truststore_password }} \
+    -Djavax.net.ssl.trustStore={{ custom_truststore_path }} \
+    -Djavax.net.ssl.trustStorePassword={{ custom_truststore_password }} \
+    -Dweblogic.security.SSL.ignoreHostnameVerification=true"
+    
+    {{ oracle_home }}/oracle_common/common/bin/wlst.sh \
+      {{ oracle_home }}/wlserver/server/bin/remote_console_deployment.py \
+      t3s://localhost:{{ admin_ssl_listen_port }} \
+      {{ admin_username }} < {{ admin_password_file }}
+  environment:
+    JAVA_HOME: "{{ java_home }}"
+    ORACLE_HOME: "{{ oracle_home }}"
+  register: rconsole_deployment
+  changed_when: "'Deployment State : completed' in rconsole_deployment.stdout"
+  failed_when: 
+    - rconsole_deployment.rc != 0
+    - "'already exists and is not an library' not in rconsole_deployment.stderr"
+
+- name: Display Remote Console deployment result
+  debug:
+    msg: |
+      Remote Console deployment completed.
+      Access URL: https://{{ ansible_default_ipv4.address }}:{{ admin_ssl_listen_port }}/rconsole
+      Username: {{ admin_username }}
+
+- name: Clean up temporary password file
+  file:
+    path: "{{ admin_password_file }}"
+    state: absent
+
+# # ========================================
+# # GridLink Datasource Configuration
+# # ========================================
+
+# - name: Create WLST script for GridLink datasource configuration
+#   template:
+#     src: "create_gridlink_datasource.py"
+#     dest: "{{ wlst_scripts_dir }}/create_gridlink_datasource.py"
+#     owner: root
+#     group: root
+#     mode: '0644'
+#   when: datasource_enabled | default(true)
+
+# - name: Configure GridLink datasource for Collection App
+#   become: yes
+#   become_user: "{{ oracle_user }}"
+#   shell: |
+#     cd {{ domain_home }}
+#     export JAVA_HOME={{ java_home }}
+#     export ORACLE_HOME={{ oracle_home }}
+#     export PATH={{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+#     export WLST_PROPERTIES="-Dweblogic.security.TrustKeyStore=CustomTrust \
+#     -Dweblogic.security.CustomTrustKeyStoreFileName={{ custom_truststore_path }} \
+#     -Dweblogic.security.CustomTrustKeyStoreType=JKS \
+#     -Dweblogic.security.CustomTrustKeyStorePassPhrase={{ custom_truststore_password }} \
+#     -Djavax.net.ssl.trustStore={{ custom_truststore_path }} \
+#     -Djavax.net.ssl.trustStorePassword={{ custom_truststore_password }} \
+#     -Dweblogic.security.SSL.ignoreHostnameVerification=true"
+#     {{ oracle_home }}/oracle_common/common/bin/wlst.sh \
+#       {{ wlst_scripts_dir }}/create_gridlink_datasource.py
+#   environment:
+#     JAVA_HOME: "{{ java_home }}"
+#     ORACLE_HOME: "{{ oracle_home }}"
+#     PATH: "{{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+#   register: datasource_config
+#   changed_when: "'GridLink Datasource Configuration Completed' in datasource_config.stdout"
+#   failed_when: datasource_config.rc != 0
+#   when: datasource_enabled | default(true)
+
+# - name: Display GridLink datasource configuration result
+#   debug:
+#     msg: |
+#       GridLink Datasource Configuration Result:
+#       {{ datasource_config.stdout }}
+      
+#       Datasource Details:
+#       - Name: {{ gridlink_datasource_name }}
+#       - JNDI: {{ gridlink_jndi_name }}
+#       - Service: {{ gridlink_db_service_name }}
+#       - Protocol: {{ gridlink_db_protocol }}
+#       - Statement Cache Size: {{ datasource_stmt_cache_size }}
+#       - Initial Capacity: {{ datasource_init_capacity }}
+#       - Max Capacity: {{ datasource_max_capacity }}
+#       - Min Capacity: {{ datasource_min_capacity }}
+#       - Test on Reserve: {{ datasource_test_on_reserve }}
+#       - Targets: AdminServer, srslao001_14C, srslao002_14C, srslao003_14C
+#   when: datasource_enabled | default(true)
+
+# # ========================================
+# # Managed Servers Start via WLST
+# # ========================================
+
+# - name: Reset managed server boot.properties (clear for re-encryption)
+#   become: yes
+#   become_user: "{{ oracle_user }}"
+#   file:
+#     path: "{{ domain_home }}/servers/{{ item }}/security/boot.properties"
+#     state: absent
+#   loop:
+#     - srslao001_14C
+#     - srslao002_14C
+#     - srslao003_14C
+#   changed_when: false
+
+# - name: Recreate plaintext boot.properties for managed servers
+#   become: yes
+#   become_user: "{{ oracle_user }}"
+#   copy:
+#     content: |
+#       username={{ admin_username }}
+#       password={{ admin_password }}
+#     dest: "{{ domain_home }}/servers/{{ item }}/security/boot.properties"
+#     owner: "{{ oracle_user }}"
+#     mode: '0600'
+#   loop:
+#     - srslao001_14C
+#     - srslao002_14C
+#     - srslao003_14C
+#   changed_when: false
+
+# - name: Create WLST script for encrypting boot.properties
+#   template:
+#     src: "encrypt_boot_properties.py"
+#     dest: "{{ wlst_scripts_dir }}/encrypt_boot_properties.py"
+#     owner: root
+#     group: root
+#     mode: '0644'
+
+# - name: Encrypt boot.properties for managed servers using WLST
+#   become: yes
+#   become_user: "{{ oracle_user }}"
+#   shell: |
+#     cd {{ domain_home }}
+#     export JAVA_HOME={{ java_home }}
+#     export ORACLE_HOME={{ oracle_home }}
+#     export PATH={{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+#     {{ oracle_home }}/oracle_common/common/bin/wlst.sh \
+#       {{ wlst_scripts_dir }}/encrypt_boot_properties.py
+#   environment:
+#     JAVA_HOME: "{{ java_home }}"
+#     ORACLE_HOME: "{{ oracle_home }}"
+#     PATH: "{{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+#   register: encrypt_result
+#   changed_when: "'Boot properties configuration completed' in encrypt_result.stdout"
+
+# - name: Create WLST script for starting managed servers
+#   template:
+#     src: "start_managed_servers.py"
+#     dest: "{{ wlst_scripts_dir }}/start_managed_servers.py"
+#     owner: root
+#     group: root
+#     mode: '0644'
+
+# - name: Create managed servers startup password file
+#   copy:
+#     content: "{{ admin_password }}"
+#     dest: "{{ wlst_scripts_dir }}/ms_password.txt"
+#     owner: "{{ oracle_user }}"
+#     mode: '0600'
+
+# - name: Start managed servers using WLST
+#   become: yes
+#   become_user: "{{ oracle_user }}"
+#   shell: |
+#     cd {{ domain_home }}
+#     export JAVA_HOME={{ java_home }}
+#     export PATH={{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+#     {{ oracle_home }}/oracle_common/common/bin/wlst.sh \
+#       {{ wlst_scripts_dir }}/start_managed_servers.py
+#   environment:
+#     JAVA_HOME: "{{ java_home }}"
+#     ORACLE_HOME: "{{ oracle_home }}"
+#     PATH: "{{ java_home }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+#   register: ms_startup
+#   changed_when: "'Start command issued' in ms_startup.stdout"
+
+# - name: Display managed servers startup result
+#   debug:
+#     msg: |
+#       Managed Servers Startup Output:
+#       {{ ms_startup.stdout }}
+      
+#       Access Remote Console: https://{{ ansible_default_ipv4.address }}:{{ admin_ssl_listen_port }}/rconsole
+#       Username: {{ admin_username }}
+      
+#       Managed Servers:
+#       - srslao001_14C on port 7050 (SSL: 7051)
+#       - srslao002_14C on port 7052 (SSL: 7053)
+#       - srslao003_14C on port 7054 (SSL: 7055)
+
+# - name: Wait for managed servers to reach RUNNING state
+#   become: yes
+#   become_user: "{{ oracle_user }}"
+#   shell: |
+#     for server in srslao001_14C srslao002_14C srslao003_14C; do
+#       logfile="{{ domain_home }}/servers/$server/logs/${server}.log"
+#       if [ -f "$logfile" ]; then
+#         for i in {1..60}; do
+#           if grep -q "Server state changed to RUNNING" "$logfile"; then
+#             echo "$server is RUNNING"
+#             break
+#           fi
+#           sleep 5
+#         done
+#       fi
+#     done
+#   args:
+#     executable: /bin/bash
+#   changed_when: false
+
+- name: Clean up managed servers startup password file
+  file:
+    path: "{{ wlst_scripts_dir }}/ms_password.txt"
+    state: absent

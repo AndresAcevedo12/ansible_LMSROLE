@@ -1,0 +1,153 @@
+
+# Check if Java is already installed at target location
+- name: Check if Java is installed at target location
+  stat:
+    path: "{{ java_home }}/bin/java"
+  register: java_check
+
+# Ensure parent directory exists
+- name: Ensure /opt/srs/weblogic directory exists
+  file:
+    path: "{{ wls_install_dir }}"
+    state: directory
+    owner: "{{ oracle_user }}"
+    group: "{{ oracle_inventory_group }}"
+    mode: '0755'
+
+# Copy and extract JDK to specific location
+- block:
+    - name: Create temporary directory
+      file:
+        path: "{{ install_temp_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Copy JDK installer (RPM)
+      copy:
+        src: "{{ jdk_rpm_file }}"
+        dest: "{{ install_temp_dir }}/{{ jdk_rpm_file }}"
+        mode: '0644'
+
+    - name: Install JDK RPM temporarily
+      dnf:
+        name: "{{ install_temp_dir }}/{{ jdk_rpm_file }}"
+        state: present
+        disable_gpg_check: yes
+
+    - name: Find actual JDK installation path
+      shell: rpm -ql jdk-{{ jdk_version }} | grep "bin/java$" | head -n1 | sed 's|/bin/java$||'
+      register: rpm_jdk_path
+      changed_when: false
+      failed_when: rpm_jdk_path.stdout == ""
+
+    - name: Debug JDK path
+      debug:
+        msg: "JDK installed at: {{ rpm_jdk_path.stdout }}"
+
+    - name: Ensure target JDK directory exists
+      file:
+        path: "{{ java_home }}"
+        state: directory
+        owner: "{{ oracle_user }}"
+        group: "{{ oracle_inventory_group }}"
+        mode: '0755'
+
+    - name: Copy JDK contents to target location
+      shell: |
+        cp -a "{{ rpm_jdk_path.stdout }}"/* {{ java_home }}/
+      args:
+        executable: /bin/bash
+
+    - name: Set ownership on copied JDK
+      file:
+        path: "{{ java_home }}"
+        owner: "{{ oracle_user }}"
+        group: "{{ oracle_inventory_group }}"
+        recurse: yes
+        state: directory
+
+  when: not java_check.stat.exists
+
+- name: Configure Java environment
+  template:
+    src: jdk_profile.sh.j2
+    dest: /etc/profile.d/jdk.sh
+    mode: '0644'
+
+- name: Source Java environment
+  shell: source /etc/profile.d/jdk.sh
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+# Create Oracle directories
+- name: Create Oracle directories
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ oracle_user }}"
+    group: "{{ oracle_inventory_group }}"
+    mode: '0755'
+  loop:
+    - "{{ wls_install_dir }}"
+    - "{{ oracle_inventory }}"
+    - "{{ temp_dir }}"
+
+# Configure Oracle inventory
+- name: Create Oracle inventory configuration
+  template:
+    src: oraInst.loc.j2
+    dest: /etc/oraInst.loc
+    mode: '0644'
+
+# Create temporary directory for installation
+- name: Create temporary directory for WLS installation
+  file:
+    path: "{{ install_temp_dir }}"
+    state: directory
+    owner: "{{ oracle_user }}"
+    group: "{{ oracle_inventory_group }}"
+    mode: '0755'
+
+# Copy WebLogic installer
+- name: Copy WebLogic Server installer
+  copy:
+    src: "files/{{ wls_installer_jar }}"
+    dest: "{{ install_temp_dir }}/{{ wls_installer_jar }}"
+    owner: "{{ oracle_user }}"
+    group: "{{ oracle_inventory_group }}"
+    mode: '0644'
+
+# Copy response file
+- name: Copy WebLogic installation response file
+  template:
+    src: wls_response.rsp
+    dest: "{{ install_temp_dir }}/wls_response.rsp"
+    owner: "{{ oracle_user }}"
+    group: "{{ oracle_inventory_group }}"
+    mode: '0644'
+
+# Install WebLogic Server silently
+- name: Install WebLogic Server silently
+  become: yes
+  become_user: "{{ oracle_user }}"
+  shell: |
+    export JAVA_HOME={{ java_home }}
+    export PATH=$JAVA_HOME/bin:$PATH
+    {{ java_home }}/bin/java -Djava.io.tmpdir={{ temp_dir }} \
+      -jar {{ install_temp_dir }}/{{ wls_installer_jar }} \
+      -silent -responseFile {{ install_temp_dir }}/wls_response.rsp
+  args:
+    creates: "{{ oracle_home }}/wlserver"
+  register: wls_install
+  async: 3600
+  poll: 30
+
+# Cleanup
+- name: Clean up temporary installation files
+  file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - "{{ install_temp_dir }}"
+    - "{{ temp_dir }}"

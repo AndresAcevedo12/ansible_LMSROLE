@@ -1,0 +1,45 @@
+---
+# Default variables for WLS installation
+
+# Java configuration
+jdk_version: "21"
+java_home: "/opt/srs/weblogic/jdk-21.0.7"
+jdk_rpm_file: "jdk-21_linux-x64_bin.rpm"
+
+# WebLogic Server configuration
+wls_version: "14.1.2.0.0"
+wls_installer_jar: "fmw_14.1.2.0.0_wls.jar"
+wls_install_dir: "/opt/srs/weblogic"
+oracle_home: "{{ wls_install_dir }}/WLS_1421/Oracle_Home"
+oracle_inventory: "{{ wls_install_dir }}/oraInventory"
+oracle_inventory_group: "grevanth"
+oracle_user: "grevanth"
+
+# Domain configuration
+domain_name: "base_domain"
+domain_home: "{{ wls_install_dir }}/user_projects/domains/{{ domain_name }}"
+admin_server_name: "AdminServer"
+admin_server_port: 7001
+admin_listen_address: "0.0.0.0"
+
+# Admin credentials (change these!)
+admin_username: "weblogic"
+admin_password: "Welcome123"
+
+# SSL configuration
+ssl_listen_port: 7002
+ssl_enabled: true
+
+# Node Manager configuration
+nm_listen_port: 5557
+nm_listen_address: "0.0.0.0"
+
+# Production mode 
+production_mode: false
+
+# Temporary directories
+temp_dir: "/tmp/wls_temp"
+install_temp_dir: "/tmp/oracle_install"
+
+# Binary location on Ansible control node
+binary_location: "files"
